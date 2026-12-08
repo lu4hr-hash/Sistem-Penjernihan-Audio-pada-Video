@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Clarifier Studio — Penjernih Suara & Audio Video</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3v18M8 7v10M16 7v10M4 10v4M20 10v4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Voice Clarifier Studio</h1>
+          <p>Sistem Penjernih Suara &amp; Kejernihan Audio Video — SciPy DSP + FFmpeg Engine</p>
+        </div>
+      </div>
+      <div class="topbar-badges">
+        <span class="badge badge-accent" id="deviceTierBadge">Mendeteksi Perangkat...</span>
+        <span class="badge badge-ok" id="ffmpegStatusBadge">Memeriksa FFmpeg...</span>
+      </div>
+    </header>
+
+    <!-- DEVICE TELEMETRY BAR: OS, RAM, CPU, Storage, GPU -->
+    <section class="device-telemetry" aria-label="Spesifikasi Perangkat Pengguna">
+      <div class="device-cards">
+        <div class="dev-card">
+          <span class="dev-label">Sistem Operasi</span>
+          <strong class="dev-val" id="devOsName">Mendeteksi...</strong>
+          <span class="dev-sub" id="devOsSub">—</span>
+        </div>
+        <div class="dev-card">
+          <span class="dev-label">RAM (Memori)</span>
+          <strong class="dev-val" id="devRamVal">—</strong>
+          <div class="mini-bar"><div class="mini-bar-fill" id="devRamBar" style="width:0%"></div></div>
+          <span class="dev-sub" id="devRamSub">—</span>
+        </div>
+        <div class="dev-card">
+          <span class="dev-label">Prosesor (CPU)</span>
+          <strong class="dev-val" id="devCpuVal">—</strong>
+          <span class="dev-sub" id="devCpuSub">—</span>
+        </div>
+        <div class="dev-card">
+          <span class="dev-label">Penyimpanan (Storage)</span>
+          <strong class="dev-val" id="devStorageVal">—</strong>
+          <div class="mini-bar"><div class="mini-bar-fill" id="devStorageBar" style="width:0%"></div></div>
+          <span class="dev-sub" id="devStorageSub">—</span>
+        </div>
+        <div class="dev-card">
+          <span class="dev-label">Ketersediaan GPU</span>
+          <strong class="dev-val" id="devGpuVal">—</strong>
+          <span class="dev-sub" id="devGpuSub">—</span>
+        </div>
+        <div class="dev-refresh-wrap">
+          <button type="button" class="btn-refresh" id="refreshSystemBtn" title="Periksa ulang RAM, Storage, &amp; GPU">↻ Segarkan</button>
+        </div>
+      </div>
+      <div class="device-rec-banner" id="deviceRecBanner" hidden>
+        <span class="rec-pill" id="deviceRecPill">Rekomendasi</span>
+        <span id="deviceRecText">Menyesuaikan profil perangkat...</span>
+      </div>
+      <div class="device-warn-banner" id="deviceWarnBanner" hidden></div>
+    </section>
+
+    <main class="studio-grid">
+      <!-- LEFT COLUMN: Upload, Queue, Presets, Device Choices & DSP Rack -->
+      <section class="panel controls-panel">
+        <div class="panel-header">
+          <h2>1. Input Video / Audio</h2>
+          <span class="hint">MP4, MKV, MOV, AVI, WebM, WAV, MP3</span>
+        </div>
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Unggah video atau audio">
+          <input type="file" id="fileInput" multiple accept="video/*,audio/*,.mkv,.avi,.mov,.flv,.ts,.flac,.opus,.m4a" hidden />
+          <div class="dropzone-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 16V4m0 0-4 4m4-4 4 4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <p class="dropzone-title">Seret &amp; lepas file video/audio di sini</p>
+          <p class="dropzone-sub">atau <span class="link-like">pilih dari komputer</span> (mendukung banyak file sekaligus)</p>
+        </div>
+
+        <div class="queue-section" id="queueSection" hidden>
+          <div class="section-mini-head">
+            <span>Antrean File (<span id="queueCount">0</span>)</span>
+            <button type="button" class="btn-text" id="clearQueueBtn">Bersihkan</button>
+          </div>
+          <ul class="queue-list" id="queueList"></ul>
+        </div>
+
+        <div class="panel-header mt-lg">
+          <h2>2. Pilih Preset Penjernihan</h2>
+          <span class="hint" id="customBadge" hidden>Disesuaikan</span>
+        </div>
+
+        <div class="preset-grid" id="presetGrid"></div>
+
+        <div class="panel-header mt-lg">
+          <h2>3. Mode Eksekusi Perangkat</h2>
+          <span class="hint" id="deviceCustomBadge" hidden>Kustom Perangkat</span>
+        </div>
+
+        <div class="device-mode-grid" id="deviceModeGrid"></div>
+
+        <details class="dsp-rack" id="deviceRack">
+          <summary>
+            <span>Sesuaikan Opsi Hardware &amp; Penyimpanan</span>
+            <span class="chevron">▾</span>
+          </summary>
+          <div class="dsp-controls">
+            <div class="select-row">
+              <label for="devWorkers">Worker Paralel Antrean (CPU)</label>
+              <select id="devWorkers">
+                <option value="1">1 Worker (Paling Hemat RAM &amp; CPU)</option>
+                <option value="2" selected>2 Worker (Seimbang)</option>
+                <option value="3">3 Worker (Cepat)</option>
+                <option value="4">4 Worker (Maksimal Multi-Core)</option>
+              </select>
+            </div>
+
+            <div class="select-row">
+              <label for="devSampleRate">Sample Rate Pemrosesan DSP</label>
+              <select id="devSampleRate">
+                <option value="48000" selected>48.000 Hz (Standar Video Studio)</option>
+                <option value="44100">44.100 Hz (Hemat CPU/RAM)</option>
+                <option value="24000">24.000 Hz (Ultra-Ringan Ucapan)</option>
+              </select>
+            </div>
+
+            <div class="select-row">
+              <label for="devChunkSec">Pemrosesan Blok Memori (Chunk RAM)</label>
+              <select id="devChunkSec">
+                <option value="0" selected>Otomatis / Penuh (Cepat)</option>
+                <option value="30">30 detik per blok (RAM Sangat Kecil)</option>
+                <option value="60">60 detik per blok (Hemat RAM)</option>
+                <option value="120">120 detik per blok (Video Panjang)</option>
+              </select>
+            </div>
+
+            <div class="select-row">
+              <label for="devVideoEncoder">Encoder Preview Video (GPU / CPU)</label>
+              <select id="devVideoEncoder">
+                <option value="auto" selected>Otomatis (Sesuai GPU/CPU)</option>
+                <option value="libx264">CPU Software (libx264)</option>
+              </select>
+            </div>
+
+            <div class="select-row">
+              <label for="devBitrate">Bitrate Audio Output</label>
+              <select id="devBitrate">
+                <option value="160k">160 kbps (Hemat Ruang)</option>
+                <option value="192k" selected>192 kbps (Standar Jernih)</option>
+                <option value="256k">256 kbps (Kualitas Tinggi)</option>
+                <option value="320k">320 kbps (Maksimal)</option>
+              </select>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="devSaveWav" checked />
+              <span>Simpan salinan Audio WAV 24-bit terpisah</span>
+            </label>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="devGenPreview" checked />
+              <span>Buat stream preview Before/After di browser</span>
+            </label>
+          </div>
+        </details>
+
+        <details class="dsp-rack" id="dspRack">
+          <summary>
+            <span>4. Kontrol DSP Studio &amp; Parameter Lanjutan</span>
+            <span class="chevron">▾</span>
+          </summary>
+          <div class="dsp-controls">
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="ctrlDenoise">Reduksi Noise (Spektral MMSE)</label>
+                <span class="val" id="valDenoise">56%</span>
+              </div>
+              <input type="range" id="ctrlDenoise" min="0" max="100" step="1" value="56" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="ctrlDereverb">De-Reverb (Potong Gema Ruangan)</label>
+                <span class="val" id="valDereverb">25%</span>
+              </div>
+              <input type="range" id="ctrlDereverb" min="0" max="100" step="1" value="25" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="ctrlClarity">Kejernihan &amp; Artikulasi Vokal</label>
+                <span class="val" id="valClarity">68%</span>
+              </div>
+              <input type="range" id="ctrlClarity" min="0" max="100" step="1" value="68" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="ctrlPresence">Boost Kehadiran Suara (3.1 kHz)</label>
+                <span class="val" id="valPresence">+4.4 dB</span>
+              </div>
+              <input type="range" id="ctrlPresence" min="0" max="9" step="0.2" value="4.4" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="ctrlHighpass">Filter Angin / Rumble (High-Pass)</label>
+                <span class="val" id="valHighpass">85 Hz</span>
+              </div>
+              <input type="range" id="ctrlHighpass" min="0" max="180" step="5" value="85" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="ctrlDeesser">De-Esser (Redam Desis 'S')</label>
+                <span class="val" id="valDeesser">28%</span>
+              </div>
+              <input type="range" id="ctrlDeesser" min="0" max="100" step="1" value="28" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="ctrlLeveling">Speech Leveler &amp; Kompresor</label>
+                <span class="val" id="valLeveling">45%</span>
+              </div>
+              <input type="range" id="ctrlLeveling" min="0" max="100" step="1" value="45" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="ctrlLufs">Target Loudness (EBU R128)</label>
+                <span class="val" id="valLufs">-14.0 LUFS</span>
+              </div>
+              <input type="range" id="ctrlLufs" min="-22" max="-10" step="0.5" value="-14" />
+            </div>
+
+            <div class="select-row">
+              <label for="ctrlHum">Penghilang Dengung Listrik (Hum)</label>
+              <select id="ctrlHum">
+                <option value="auto" selected>Otomatis (Deteksi 50/60 Hz)</option>
+                <option value="50">Paksa 50 Hz + Harmonik</option>
+                <option value="60">Paksa 60 Hz + Harmonik</option>
+                <option value="off">Nonaktif</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <button type="button" class="btn-primary" id="processBtn" disabled>
+          <span class="btn-dot"></span>
+          <span id="processBtnLabel">Pilih File Video / Audio Terlebih Dahulu</span>
+        </button>
+      </section>
+
+      <!-- RIGHT COLUMN: Studio Stage, A/B Preview & Acoustic Diagnostics -->
+      <section class="panel stage-panel">
+        <!-- Empty Welcome View -->
+        <div class="empty-stage" id="emptyStage">
+          <div class="empty-hero">
+            <div class="wave-art" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <h2>Siap Menjernihkan Suara Video Anda</h2>
+            <p>
+              Sistem ini memisahkan stream audio secara presisi (32-bit float), menghapus noise latar,
+              dengung 50/60 Hz, serta gema ruangan, lalu menyuntikkan kejernihan vokal dan mengemas ulang
+              video Anda secara <strong>lossless video copy</strong> tanpa menurunkan kualitas gambar.
+            </p>
+            <div class="feature-pills">
+              <div><strong>Adaptif Perangkat</strong><span>Menyesuaikan OS, RAM, CPU, Disk &amp; GPU</span></div>
+              <div><strong>A/B Real-Time Switch</strong><span>Bandingkan Before vs After</span></div>
+              <div><strong>Spektrum &amp; SNR</strong><span>Analisis akustik terukur</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Processing View -->
+        <div class="processing-stage" id="processingStage" hidden>
+          <div class="proc-card">
+            <div class="spinner"></div>
+            <h2 id="procFilename">Memproses video...</h2>
+            <p class="proc-stage-text" id="procStageText">Menyiapkan pipeline DSP...</p>
+            <div class="progress-track">
+              <div class="progress-fill" id="procProgressFill" style="width: 0%"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="procPresetLabel">Preset: podcast</span>
+              <span id="procPercent">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Failed View -->
+        <div class="error-stage" id="errorStage" hidden>
+          <div class="error-card">
+            <h3>Pemrosesan Gagal</h3>
+            <p id="errorMessage">Terjadi kesalahan.</p>
+          </div>
+        </div>
+
+        <!-- Completed Studio Inspection View -->
+        <div class="result-stage" id="resultStage" hidden>
+          <div class="result-top">
+            <div>
+              <h2 id="resultFilename">video.mp4</h2>
+              <p class="meta-line" id="resultMediaMeta">—</p>
+            </div>
+            <div class="download-actions">
+              <a class="btn-download" id="downloadVideoBtn" href="#" download>Unduh Video Hasil</a>
+              <a class="btn-secondary" id="downloadWavBtn" href="#" download>Audio WAV 24-bit</a>
+            </div>
+          </div>
+
+          <!-- Synchronized A/B Player -->
+          <div class="ab-player-card" id="abPlayerCard">
+            <div class="ab-toolbar">
+              <div class="ab-switch" role="group" aria-label="Pembanding Audio Before After">
+                <button type="button" class="ab-btn" id="btnModeBefore" data-mode="before">
+                  <span class="dot dot-before"></span> Asli (Before)
+                </button>
+                <button type="button" class="ab-btn active" id="btnModeAfter" data-mode="after">
+                  <span class="dot dot-after"></span> Jernih (After)
+                </button>
+              </div>
+              <span class="shortcut-hint">Tekan <kbd>Space</kbd> Play/Pause • <kbd>B</kbd> Ganti Asli/Jernih</span>
+            </div>
+
+            <div class="video-viewport" id="videoViewport">
+              <video id="previewVideo" muted playsinline preload="auto"></video>
+              <div class="audio-only-banner" id="audioOnlyBanner" hidden>
+                <div class="pulse-ring"></div>
+                <span>Mode Audio Studio</span>
+              </div>
+              <div class="ab-overlay-tag" id="abOverlayTag">AUDIO: JERNIH (AFTER)</div>
+            </div>
+
+            <div class="transport-bar">
+              <button type="button" class="transport-play" id="playPauseBtn" aria-label="Play or Pause">▶</button>
+              <span class="timecode" id="timeDisplay">00:00 / 00:00</span>
+              <input type="range" class="seek-bar" id="seekBar" min="0" max="100" step="0.05" value="0" />
+              <div class="volume-wrap">
+                <span title="Volume">🔊</span>
+                <input type="range" id="volumeBar" min="0" max="1" step="0.02" value="1" />
+              </div>
+            </div>
+
+            <audio id="audioBefore" preload="auto"></audio>
+            <audio id="audioAfter" preload="auto"></audio>
+          </div>
+
+          <div class="preview-skipped-note" id="previewSkippedNote" hidden>
+            Preview browser dinonaktifkan oleh opsi hemat perangkat. Gunakan tombol <strong>Unduh Video Hasil</strong> di atas untuk memutar file akhir.
+          </div>
+
+          <!-- Acoustic Metrics Grid -->
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <span class="metric-label">Peningkatan SNR</span>
+              <strong class="metric-value text-emerald" id="metricSnrGain">+0.0 dB</strong>
+              <span class="metric-sub" id="metricSnrSub">Sebelum 0 dB → Sesudah 0 dB</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Reduksi Noise Floor</span>
+              <strong class="metric-value text-cyan" id="metricNoiseDrop">0.0 dB</strong>
+              <span class="metric-sub" id="metricNoiseSub">Kebisingan latar diredam</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Kejernihan Vokal</span>
+              <strong class="metric-value text-emerald" id="metricClarity">+0%</strong>
+              <span class="metric-sub" id="metricClaritySub">Rasio pita artikulasi 1.3–5.5 kHz</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Loudness &amp; Hum</span>
+              <strong class="metric-value" id="metricLoudness">-14.0 LUFS</strong>
+              <span class="metric-sub" id="metricHumSub">Tidak ada dengung 50/60 Hz</span>
+            </div>
+          </div>
+
+          <!-- Dual Visualizers: Waveform & Spectrum -->
+          <div class="charts-grid">
+            <div class="chart-card">
+              <div class="chart-head">
+                <h3>Waveform Sebelum vs Sesudah</h3>
+                <div class="legend">
+                  <span class="leg-before">● Asli</span>
+                  <span class="leg-after">● Jernih</span>
+                </div>
+              </div>
+              <canvas id="waveformCanvas" width="600" height="170"></canvas>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-head">
+                <h3>Spektrum Frekuensi (40 Hz – 16 kHz)</h3>
+                <div class="legend">
+                  <span class="leg-before">● Asli</span>
+                  <span class="leg-after">● Jernih</span>
+                </div>
+              </div>
+              <canvas id="spectrumCanvas" width="600" height="170"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
